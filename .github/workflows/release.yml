@@ -1,0 +1,41 @@
+# fork した apcupsd_exporter に、.github/workflows/release.yml という名前で置く(このリポジトリでは動かない)。
+# Actions の画面から手動で実行すると、指定したタグをビルドして Release に添付する。
+# 成果物の名前は apcupsd_exporter(リポジトリ名と同じ)にする。mise がこの名前のアセットを選ぶ。
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "ビルドするタグ(例: v0.3.0)"
+        required: true
+        default: v0.3.0
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Build
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o apcupsd_exporter ./cmd/apcupsd_exporter
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" apcupsd_exporter \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes "mdlayher/apcupsd_exporter $TAG を linux/amd64 向けにビルドしたもの。"
